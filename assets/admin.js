@@ -1,4 +1,4 @@
-import { prepareFont, startCodec } from './font-files.js?ver=0.3.1';
+import { prepareFont, startCodec } from './font-files.js?ver=1.0.0';
 
 const manager = document.getElementById('bvf-manager');
 if (manager) start(manager);
@@ -833,7 +833,7 @@ function start(root) {
 		}
 		const bundle = new Blob([JSON.stringify({ bricksVariableFonts: 1, families: output, files })], { type: 'application/json' });
 		const url = URL.createObjectURL(bundle);
-		const link = el('a', { href: url, download: 'enhanced-font-manager-for-bricks.json' });
+		const link = el('a', { href: url, download: 'uplink-font-manager-for-bricks.json' });
 		link.click();
 		setTimeout(() => URL.revokeObjectURL(url), 1000);
 	}
@@ -841,7 +841,7 @@ function start(root) {
 	function readBundle(packageData) {
 		if (!Array.isArray(packageData?.families) || !packageData.files
 			|| (packageData.bricksVariableFonts !== 1 && packageData.etchToolkitFonts !== 1)) {
-			throw new Error('Choose a Enhanced Font Manager for Bricks or Etch Toolkit font export.');
+			throw new Error('Choose an Uplink Font Manager for Bricks, Enhanced Font Manager for Bricks, or Etch Toolkit font export.');
 		}
 		const isEtch = packageData.etchToolkitFonts === 1;
 		const files = new Map();
@@ -1011,7 +1011,7 @@ function start(root) {
 		launch.setAttribute('aria-expanded', 'false');
 
 		const item = el('li', { className: 'bvf-launcher-slot' }, launch);
-		item.dataset.balloon = 'Enhanced Font Mgr';
+		item.dataset.balloon = 'Uplink Font Mgr';
 		function mount() {
 			const toolbar = document.querySelector('.bricks-toolbar');
 			const group = toolbar?.querySelector('.group-wrapper.start:not(.is-hidden)')

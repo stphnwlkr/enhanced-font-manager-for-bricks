@@ -1,24 +1,17 @@
-# Enhanced Font Manager for Bricks
+# Uplink Font Manager for Bricks
 
-A standalone font manager in the Bricks Builder toolbar. It uses Bricks' native font families and supports variable axes, a live preview, WOFF2 conversion, reusable font files, and inspection of the CSS Bricks generates.
+A standalone font manager in the Bricks toolbar, prepared for WordPress.org distribution. Requires WordPress 7.0+, PHP 8.3+, and the separately purchased Bricks theme 2.4.3+.
 
-Requires WordPress 6.5+, PHP 8.1+, and Bricks 2.4.3+.
+See [readme.txt](readme.txt) for features, installation instructions, external service disclosures, and converter credits.
 
-## Updates
+## Development and submission
 
-Install version 0.3.0 or newer once using an installable ZIP. Later stable releases appear under **Plugins** or **Dashboard → Updates** in WordPress Admin. WordPress controls when automatic updates run.
+Start every build on a new `build/<version>` branch from `main`. Match the plugin header, VERSION constant, JavaScript import version, and readme stable tag.
 
-## Build and release
+Run `npx pressship verify .`, then `npx pressship pack .`. The installable ZIP must contain a single `uplink-font-manager-for-bricks` directory with `uplink-font-manager-for-bricks.php` at its root.
 
-1. Start each build on a new `build/<version>` branch cut from `main`.
-2. Match the PHP header, `VERSION`, readme stable tag, and `update.json` to the build version. Use the tag format `v<version>` and the asset name `bricks-variable-fonts.zip` in the manifest.
-3. Run `npx pressship verify .`. WordPress.org Plugin Check flags the `Update URI` header because that directory does not allow a self-hosted updater. This plugin is distributed via GitHub. Review and fix other findings before packaging.
-4. After merging the build branch, tag the checked commit. Preserve the installation folder and WordPress plugin identity when building the archive:
+The WordPress.org edition uses WordPress' native update service. Submit the checked ZIP for review before publishing a release in SVN. WordPress.org assigns the final directory slug during review.
 
-   ```sh
-   git archive --format=zip --prefix=bricks-variable-fonts/ -o bricks-variable-fonts.zip v0.3.0 -- '*.php' assets readme.txt LICENSE.txt
-   ```
+The previous GitHub releases remain available under the original plugin identity. Deactivate Enhanced Font Manager for Bricks before activating this edition. Native Bricks records, font files, and persisted font settings are retained.
 
-5. Create a GitHub Release for the tag, attach `bricks-variable-fonts.zip` and the matching `update.json`, then publish it as a stable release. The updater reads metadata from the latest stable GitHub Release, so builds on a branch are not offered to WordPress sites.
-
-Licensed under GPL-2.0-or-later. See [the converter credits and source](assets/woff2/README.txt) for the vendored WOFF2 components.
+Licensed under GPL-2.0-or-later. See [converter source and credits](assets/woff2/README.txt).

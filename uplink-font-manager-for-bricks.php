@@ -1,25 +1,28 @@
 <?php
 /**
- * Plugin Name: Enhanced Font Manager for Bricks
+ * Plugin Name: Uplink Font Manager for Bricks
  * Description: A font library, specimen preview and CSS inspector inside Bricks Builder.
- * Version: 0.3.1
+ * Version: 1.0.0
  * Plugin URI: https://github.com/stphnwlkr/enhanced-font-manager-for-bricks
- * Update URI: https://github.com/stphnwlkr/enhanced-font-manager-for-bricks
- * Requires at least: 6.5
- * Requires PHP: 8.1
+ * Requires at least: 7.0
+ * Requires PHP: 8.3
+ * Author: Stephen Walker
+ * Author URI: https://profiles.wordpress.org/stphnwlkr/
+ * Text Domain: uplink-font-manager-for-bricks
  * License: GPL-2.0-or-later
+ * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  */
 
-namespace BricksVariableFonts;
+namespace UplinkFontManagerForBricks;
 
 use Bricks\Abilities\Fonts;
 use Bricks\Custom_Fonts;
 
 defined( 'ABSPATH' ) || exit;
 
-const NAME = 'Enhanced Font Manager for Bricks';
-const SLUG = 'bricks-variable-fonts';
-const VERSION = '0.3.1';
+const NAME = 'Uplink Font Manager for Bricks';
+const SLUG = 'uplink-font-manager-for-bricks';
+const VERSION = '1.0.0';
 const FORMATS = [ 'woff2', 'woff', 'ttf', 'otf', 'eot' ];
 const META = '_bvf_family_settings';
 const ROLES = [ 'heading' => 'h1,h2,h3,h4,h5,h6', 'text' => 'body' ];
@@ -34,7 +37,6 @@ require __DIR__ . '/font-css.php';
 require __DIR__ . '/google.php';
 require __DIR__ . '/conversion.php';
 require __DIR__ . '/file-deletion.php';
-require __DIR__ . '/updates.php';
 
 function readable(): bool {
 	return is_callable( [ Fonts::class, 'read_permission' ] )
@@ -48,7 +50,7 @@ function register_page(): void {
 	if ( ! readable() ) {
 		return;
 	}
-	$hook = add_submenu_page( 'bricks', NAME, 'Enhanced Font Manager', 'edit_posts', SLUG, __NAMESPACE__ . '\\render' );
+	$hook = add_submenu_page( 'bricks', NAME, 'Uplink Font Manager', 'edit_posts', SLUG, __NAMESPACE__ . '\\render' );
 	add_action( 'load-' . $hook, __NAMESPACE__ . '\\enqueue' );
 }
 add_action( 'admin_menu', __NAMESPACE__ . '\\register_page', 30 );
@@ -56,6 +58,14 @@ add_action( 'admin_menu', __NAMESPACE__ . '\\register_page', 30 );
 function builder(): bool {
 	return function_exists( 'bricks_is_builder_main' ) && bricks_is_builder_main();
 }
+
+add_action( 'admin_notices', static function () {
+	if ( ! current_user_can( 'activate_plugins' ) || ( is_callable( [ Custom_Fonts::class, 'refresh_font_face_rules' ] )
+		&& defined( 'BRICKS_VERSION' ) && version_compare( BRICKS_VERSION, '2.4.3', '>=' ) ) ) {
+		return;
+	}
+	echo '<div class="notice notice-warning"><p>' . esc_html__( 'Uplink Font Manager for Bricks requires the Bricks theme, version 2.4.3 or newer, to manage fonts.', 'uplink-font-manager-for-bricks' ) . '</p></div>';
+} );
 
 function enqueue(): void {
 	wp_enqueue_style( SLUG, plugins_url( 'assets/admin.css', __FILE__ ), [], VERSION );

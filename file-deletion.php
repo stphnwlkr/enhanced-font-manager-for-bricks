@@ -1,6 +1,6 @@
 <?php
 
-namespace BricksVariableFonts;
+namespace UplinkFontManagerForBricks;
 
 use Bricks\Custom_Font_Store;
 use Bricks\Custom_Fonts;
