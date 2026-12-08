@@ -1,22 +1,31 @@
-import { prepareFont, startCodec } from './font-files.js?ver=0.3.1';
+import { prepareFont, startCodec } from './font-files.js?ver=1.0.1';
 
-const manager = document.getElementById('bvf-manager');
+const manager = document.getElementById('ufmfb-manager');
 if (manager) start(manager);
 
 function start(root) {
-	const nav = root.querySelector('.bvf-tabs');
-	const outlet = root.querySelector('.bvf-content');
-	const status = root.querySelector('.bvf-status');
+	const nav = root.querySelector('.ufmfb-tabs');
+	const outlet = root.querySelector('.ufmfb-content');
+	const status = root.querySelector('.ufmfb-status');
 	const canUpload = root.dataset.upload === '1';
 	const inBuilder = root.dataset.builder === '1';
 	const localFonts = { sans: 'Arial', serif: 'Times New Roman', mono: 'Courier New' };
+	// Presets from https://systemfontstack.com/. Store the CSS stack so exports remain portable.
+	const fallbackStacks = {
+		default: ['Default', 'system-ui, sans-serif'],
+		sans: ['System sans-serif', '-apple-system, BlinkMacSystemFont, "avenir next", avenir, "segoe ui", "helvetica neue", "Adwaita Sans", Cantarell, Ubuntu, roboto, noto, helvetica, arial, sans-serif'],
+		serif: ['System serif', '"Iowan Old Style", "Apple Garamond", Baskerville, "Times New Roman", "Droid Serif", Times, "Source Serif Pro", serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol"'],
+		mono: ['System monospace', 'Menlo, Consolas, Monaco, "Adwaita Mono", "Liberation Mono", "Lucida Console", monospace'],
+	};
+	const normalizeStack = (value) => value.split(',').map((name) => name.trim().replace(/^(['"])(.*)\1$/, '$2').toLowerCase()).join(',');
+	const fallbackPresetFor = (value) => Object.entries(fallbackStacks).find(([, preset]) => normalizeStack(preset[1]) === normalizeStack(value))?.[0] || 'custom';
 	const sampleDefault = 'The quick brown fox jumps over the lazy dog.';
 	const defaults = { enabled: true, preload: false, display: 'swap', variable: '', fallback: 'system-ui, sans-serif', roles: [], metrics: {} };
 	const fontStyle = document.createElement('style');
 	const googleStyle = document.createElement('link');
 	googleStyle.rel = 'stylesheet';
 	const prefs = { sample: '', size: 32, layout: 'grid' };
-	try { Object.assign(prefs, JSON.parse(localStorage.getItem('bvf-preview-settings')) || {}); } catch {}
+	try { Object.assign(prefs, JSON.parse(localStorage.getItem('ufmfb-preview-settings')) || {}); } catch {}
 	let library = { families: [], files: {} };
 	let currentView = 'library';
 	let edit = null;
@@ -34,17 +43,17 @@ function start(root) {
 	}
 	const text = (tag, value, className = '') => el(tag, { textContent: value, className });
 	const button = (label, onclick, kind = '') => el('button', {
-		type: 'button', textContent: label, onclick, className: `bvf-button ${kind}`,
+		type: 'button', textContent: label, onclick, className: `ufmfb-button ${kind}`,
 	});
 	let labelId = 0;
 	const field = (label, input) => {
-		const title = text('span', label, 'bvf-field-label');
-		title.id = `bvf-label-${++labelId}`;
+		const title = text('span', label, 'ufmfb-field-label');
+		title.id = `ufmfb-label-${++labelId}`;
 		input.setAttribute('aria-labelledby', title.id);
-		const control = input.tagName === 'SELECT' ? el('span', { className: 'bvf-select' }, input) : input;
-		return el('label', { className: 'bvf-field' }, title, control);
+		const control = input.tagName === 'SELECT' ? el('span', { className: 'ufmfb-select' }, input) : input;
+		return el('label', { className: 'ufmfb-field' }, title, control);
 	};
-	const row = (...children) => el('div', { className: 'bvf-row' }, ...children);
+	const row = (...children) => el('div', { className: 'ufmfb-row' }, ...children);
 	const fieldInput = (value, oninput, props = {}) => el('input', {
 		type: 'text', value, ...props,
 		oninput: (event) => oninput(event.target.value),
@@ -55,20 +64,20 @@ function start(root) {
 		control.value = value;
 		return control;
 	};
-	const checkbox = (label, checked, change) => el('label', { className: 'bvf-check' },
+	const checkbox = (label, checked, change) => el('label', { className: 'ufmfb-check' },
 		el('input', { type: 'checkbox', checked, onchange: (event) => change(event.target.checked) }), label);
-	const section = (name, ...children) => el('section', { className: 'bvf-panel' }, text('h2', name), ...children);
+	const section = (name, ...children) => el('section', { className: 'ufmfb-panel' }, text('h2', name), ...children);
 	const fontStack = (family) => `${JSON.stringify(family.name)}, ${family.settings.fallback}`;
 	const bytes = (count) => `${Number((count / 1024).toFixed(1))} KB`;
 
 	function announce(message = '', error = false) {
 		status.textContent = message;
-		status.classList.toggle('bvf-error', error);
+		status.classList.toggle('ufmfb-error', error);
 	}
 
 	async function request(op, payload = {}, uploads = []) {
 		const form = new FormData();
-		form.set('action', 'bvf_library');
+		form.set('action', 'ufmfb_library');
 		form.set('nonce', root.dataset.nonce);
 		form.set('payload', JSON.stringify({ op, ...payload }));
 		uploads.forEach((file, i) => {
@@ -140,10 +149,10 @@ function start(root) {
 		const frame = document.querySelector('#bricks-builder-iframe, iframe#bricks-iframe');
 		const doc = frame?.contentDocument;
 		if (doc?.head) {
-			let sheet = doc.getElementById('bvf-builder-fonts');
+			let sheet = doc.getElementById('ufmfb-builder-fonts');
 			if (!sheet) {
 				sheet = doc.createElement('style');
-				sheet.id = 'bvf-builder-fonts';
+				sheet.id = 'ufmfb-builder-fonts';
 				doc.head.append(sheet);
 			}
 			sheet.textContent = liveCss();
@@ -179,7 +188,7 @@ function start(root) {
 		function set(key) {
 			return (value) => {
 				prefs[key] = value;
-				try { localStorage.setItem('bvf-preview-settings', JSON.stringify(prefs)); } catch {}
+				try { localStorage.setItem('ufmfb-preview-settings', JSON.stringify(prefs)); } catch {}
 				update();
 			};
 		}
@@ -219,21 +228,21 @@ function start(root) {
 	}
 
 	function showLibrary() {
-		const cards = el('div', { className: 'bvf-cards' });
+		const cards = el('div', { className: 'ufmfb-cards' });
 		const search = fieldInput('', draw, { type: 'search', placeholder: 'Search families' });
 		const filter = select([['active', 'Active'], ['trash', 'Trash']], 'active', draw);
 		function draw() {
-			cards.classList.toggle('bvf-list', prefs.layout === 'list');
+			cards.classList.toggle('ufmfb-list', prefs.layout === 'list');
 			const results = library.families.filter((item) => item.name.toLowerCase().includes(search.value.toLowerCase())
 				&& (filter.value === 'trash' ? item.status === 'trash' : item.status === 'publish'));
 			cards.replaceChildren(...results.map((family) => {
-				const specimen = text('p', prefs.sample || sampleDefault, 'bvf-card-sample');
+				const specimen = text('p', prefs.sample || sampleDefault, 'ufmfb-card-sample');
 				specimen.style.fontSize = `${prefs.size}px`;
 				if (family.status === 'publish' && family.settings.enabled) specimen.style.fontFamily = fontStack(family);
 				const range = family.faces.map(({ min, max }) => min === max ? min : `${min}–${max}`);
-				return el('article', { className: 'bvf-card' },
+				return el('article', { className: 'ufmfb-card' },
 					text('h3', family.name), specimen,
-					text('p', !family.settings.enabled ? 'Disabled' : `${family.faces.length} faces · ${[...new Set(range)].join(', ')}`, 'bvf-muted'),
+					text('p', !family.settings.enabled ? 'Disabled' : `${family.faces.length} faces · ${[...new Set(range)].join(', ')}`, 'ufmfb-muted'),
 					family.status === 'trash'
 						? button('Restore', () => changeStatus('restore', family))
 						: button(`Edit ${family.name}`, () => openFamily(family)),
@@ -242,7 +251,7 @@ function start(root) {
 			if (!results.length) cards.append(text('p', filter.value === 'trash' ? 'No families in the trash.' : 'No matching font families.'));
 		}
 		outlet.replaceChildren(row(field('Search families', search), field('Show', filter),
-			canUpload ? button('Add fonts', () => go('upload'), 'bvf-primary') : null), prefsBar(draw, true), cards);
+			canUpload ? button('Add fonts', () => go('upload'), 'ufmfb-primary') : null), prefsBar(draw, true), cards);
 		draw();
 	}
 
@@ -268,7 +277,7 @@ function start(root) {
 	function showFiles() {
 		const picked = new Set();
 		const records = Object.values(library.files);
-		const table = el('table', { className: 'bvf-table' });
+		const table = el('table', { className: 'ufmfb-table' });
 		const filter = select([['all', 'All'], ['used', 'In a family'], ['unused', 'Unused']], 'all', draw);
 		const search = fieldInput('', draw, { type: 'search', placeholder: 'Search files' });
 		const destination = select([['', 'New family'], ...published().map((f) => [String(f.id), f.name])], '', () => {});
@@ -327,7 +336,7 @@ function start(root) {
 					const errors = result.failed.length ? ` Could not remove: ${result.failed.join(', ')}.` : '';
 					announce(`Permanently deleted ${result.deleted.length} ${result.deleted.length === 1 ? 'file' : 'files'}.${affectedCount}${errors}`, !!result.failed.length);
 				});
-			}, 'bvf-danger'),
+			}, 'ufmfb-danger'),
 		);
 		function draw() {
 			const matches = records.filter((file) => file.name.toLowerCase().includes(search.value.toLowerCase())
@@ -366,7 +375,7 @@ function start(root) {
 				render();
 				announce(`Uploaded ${faces.length} unassigned font files.`);
 			})) : el('span'));
-		if (convert) outlet.append(text('p', 'Convert saved WOFF, TTF or OTF files to WOFF2 and update their Bricks families. Original files stay in the library.', 'bvf-muted'));
+		if (convert) outlet.append(text('p', 'Convert saved WOFF, TTF or OTF files to WOFF2 and update their Bricks families. Original files stay in the library.', 'ufmfb-muted'));
 		draw();
 	}
 
@@ -391,7 +400,7 @@ function start(root) {
 					const checked = await prepareFont(face.upload, codec, false);
 					const axes = (font) => JSON.stringify(font.axes.map(({ tag, min, initial, max }) => [tag, min, initial, max]).sort());
 					if (axes(face) !== axes(checked)) throw new Error('The WOFF2 file changed the font’s variation axes.');
-					await new FontFace('bvf-conversion-check', checked.previewBytes).load();
+					await new FontFace('ufmfb-conversion-check', checked.previewBytes).load();
 					const digest = await globalThis.crypto?.subtle?.digest('SHA-256', await blob.arrayBuffer());
 					const sha256 = digest ? Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, '0')).join('') : undefined;
 					const result = await request('convert-file', { source: file.id, sha256 }, [face.upload]);
@@ -466,13 +475,13 @@ function start(root) {
 			announce(queue.length > 1 ? `${queue.length} families detected. Review and save each family.` : 'Review the detected faces and save the family.');
 		});
 		const drop = section('Upload fonts', uploadControl('Choose files', begin),
-			text('p', 'Drop WOFF2, WOFF, TTF or OTF files here. The browser converts supported files to WOFF2.', 'bvf-muted'));
-		drop.classList.add('bvf-drop');
-		drop.ondragover = (event) => { event.preventDefault(); drop.classList.add('bvf-drag'); };
-		drop.ondragleave = () => drop.classList.remove('bvf-drag');
+			text('p', 'Drop WOFF2, WOFF, TTF or OTF files here. The browser converts supported files to WOFF2.', 'ufmfb-muted'));
+		drop.classList.add('ufmfb-drop');
+		drop.ondragover = (event) => { event.preventDefault(); drop.classList.add('ufmfb-drag'); };
+		drop.ondragleave = () => drop.classList.remove('ufmfb-drag');
 		drop.ondrop = (event) => {
 			event.preventDefault();
-			drop.classList.remove('bvf-drag');
+			drop.classList.remove('ufmfb-drag');
 			begin(Array.from(event.dataTransfer.files));
 		};
 		outlet.replaceChildren(drop);
@@ -497,12 +506,12 @@ function start(root) {
 	function showEditor() {
 		const faces = edit.faces;
 		const settings = edit.settings;
-		const form = el('form', { className: 'bvf-editor' });
-		const specimen = text('p', '', 'bvf-specimen');
+		const form = el('form', { className: 'ufmfb-editor' });
+		const specimen = text('p', '', 'ufmfb-specimen');
 		const axes = el('div');
 		const choice = select(faces.map((face, index) => [String(index), faceTitle(face)]), '0', updatePreview);
 		const specRoot = section('Live preview', prefsBar(drawSample), field('Preview face', choice), axes, specimen);
-		const metricsText = text('p', settings.metrics.local ? `Size matched ${localFonts[settings.metrics.local]} at ${settings.metrics.size}%.` : 'Match a local fallback to this family’s metrics.', 'bvf-muted');
+		const metricsText = text('p', settings.metrics.local ? `Size matched ${localFonts[settings.metrics.local]} at ${settings.metrics.size}%.` : 'Match a local fallback to this family’s metrics.', 'ufmfb-muted');
 		const fallback = select(Object.entries(localFonts), settings.metrics.local || 'sans', () => {});
 		let activeFamily = '';
 		let axisControls = [];
@@ -536,7 +545,7 @@ function start(root) {
 					face.axes = metadata.axes;
 					face.previewBytes = metadata.previewBytes;
 				}
-				const font = await new FontFace(`bvf-specimen-${seq}`, face.previewBytes).load();
+				const font = await new FontFace(`ufmfb-specimen-${seq}`, face.previewBytes).load();
 				if (seq !== previewSequence) return;
 				activeFonts.forEach((old) => document.fonts.delete(old));
 				activeFonts = [font];
@@ -549,7 +558,7 @@ function start(root) {
 						drawSample();
 					}, { type: 'range', min: axis.min, max: axis.max, step: 'any' });
 					axisControls.push([axis, slider]);
-					axes.append(el('label', { className: 'bvf-axis' }, text('span', `${axis.name} (${axis.tag})`), slider, value));
+					axes.append(el('label', { className: 'ufmfb-axis' }, text('span', `${axis.name} (${axis.tag})`), slider, value));
 				}
 				drawSample();
 			} catch (error) {
@@ -558,13 +567,32 @@ function start(root) {
 		}
 
 		const variableInput = fieldInput(settings.variable, (value) => { settings.variable = value; }, { placeholder: edit.variableName || slug(), pattern: '--[a-z][a-z0-9_\\-]{0,75}' });
+		const fallbackStack = fieldInput(settings.fallback, (value) => {
+			settings.fallback = value;
+			fallbackPreset.value = fallbackPresetFor(value);
+			drawSample();
+		});
+		const fallbackPreset = select(
+			[...Object.entries(fallbackStacks).map(([key, preset]) => [key, preset[0]]), ['custom', 'Custom']],
+			fallbackPresetFor(settings.fallback),
+			(value) => {
+				if (value === 'custom') {
+					fallbackStack.focus();
+					return;
+				}
+				settings.fallback = fallbackStacks[value][1];
+				fallbackStack.value = settings.fallback;
+				drawSample();
+			},
+		);
 		const familyPanel = section('Family',
 			field('Name', fieldInput(edit.name, (value) => { edit.name = value; variableInput.placeholder = slug(); }, { maxLength: 150, required: true })),
 			row(field('CSS variable', variableInput), button('Copy variable', () => {
 				if (!edit.variableName) return announce('Save the family to copy its published CSS variable.');
 				copy(`var(${edit.variableName})`);
 			})),
-			field('Fallback stack', fieldInput(settings.fallback, (value) => { settings.fallback = value; })),
+			field('Fallback preset', fallbackPreset),
+			field('Fallback stack', fallbackStack),
 			field('Font display', select(['swap', 'fallback', 'optional', 'block', 'auto'].map((x) => [x, x]), settings.display, (value) => { settings.display = value; })),
 			checkbox('Enabled', settings.enabled, (value) => { settings.enabled = value; }),
 			checkbox('Preload', settings.preload, (value) => { settings.preload = value; }),
@@ -576,14 +604,14 @@ function start(root) {
 			})), button('Clear metrics', () => { settings.metrics = {}; metricsText.textContent = 'Fallback metrics cleared.'; })),
 			metricsText,
 		);
-		const rolePanel = section(library.acss ? 'Automatic.css' : 'Typography roles',
+		const rolePanel = library.acss ? section('Automatic.css',
 			...[['heading', 'Headings'], ['text', 'Body text']].map(([role, name]) => {
 				const previous = published().find((item) => item.id !== edit.id && item.settings.roles.includes(role));
 				return el('div', {}, checkbox(`Use for ${name.toLowerCase()}`, settings.roles.includes(role), (value) => {
 					settings.roles = value ? [...new Set([...settings.roles, role])] : settings.roles.filter((item) => item !== role);
-				}), previous ? text('p', `Currently assigned to ${previous.name}.`, 'bvf-muted') : null);
+				}), previous ? text('p', `Currently assigned to ${previous.name}.`, 'ufmfb-muted') : null);
 			}),
-		);
+		) : null;
 		const facePanel = section('Faces', ...faces.map((face, index) => showFace(face, index)));
 		if (canUpload) facePanel.append(uploadControl('Upload more faces', (files) => work('Reading font files…', async () => {
 			faces.push(...await processFiles(files));
@@ -611,14 +639,14 @@ function start(root) {
 			cssField('Exact Bricks-generated CSS', edit.css),
 			cssField('CSS with font manager settings', edit.served),
 		) : null;
-		const save = el('button', { className: 'bvf-button bvf-primary', type: 'submit', textContent: edit.id ? 'Save family' : 'Add to Bricks' });
+		const save = el('button', { className: 'ufmfb-button ufmfb-primary', type: 'submit', textContent: edit.id ? 'Save family' : 'Add to Bricks' });
 		const actions = row(save, button('Back to library', () => go('library')),
 			edit.id ? button('Move to trash', () => {
 				if (confirm(`Move ${edit.name} to the trash? Pages using it will fall back until it is restored.`)) changeStatus('trash', edit);
-			}, 'bvf-danger') : null,
+			}, 'ufmfb-danger') : null,
 		);
-		actions.classList.add('bvf-actions');
-		form.append(el('div', { className: 'bvf-pair' }, familyPanel, specRoot), facePanel, rolePanel, cssPanel || '', actions);
+		actions.classList.add('ufmfb-actions');
+		form.append(el('div', { className: 'ufmfb-pair' }, familyPanel, specRoot), facePanel, rolePanel || '', cssPanel || '', actions);
 		form.onsubmit = (event) => {
 			event.preventDefault();
 			work('Saving native Bricks font…', async () => {
@@ -641,13 +669,13 @@ function start(root) {
 		function showFace(face, index) {
 			const style = ['normal', 'italic', 'oblique'].map((item) => [item, item]);
 			const weights = (key) => fieldInput(face[key], (value) => { face[key] = value; }, { type: 'number', step: 'any', min: 1, max: 1000, required: true });
-			return el('fieldset', { className: 'bvf-face' },
+			return el('fieldset', { className: 'ufmfb-face' },
 				text('legend', faceTitle(face)),
 				row(field('Minimum weight', weights('min')), field('Maximum weight', weights('max')),
 					field('Style', select(style, face.style, (value) => { face.style = value; })),
 					field('Unicode range', fieldInput(face.unicode, (value) => { face.unicode = value; }, { placeholder: 'U+0000-00FF' })),
-					button('Remove face', () => { faces.splice(index, 1); render(); }, 'bvf-danger')),
-				face.note ? text('p', face.note, 'bvf-muted') : null,
+					button('Remove face', () => { faces.splice(index, 1); render(); }, 'ufmfb-danger')),
+				face.note ? text('p', face.note, 'ufmfb-muted') : null,
 			);
 		}
 	}
@@ -675,7 +703,7 @@ function start(root) {
 		const area = el('textarea', { value, readOnly: true, spellcheck: false, rows: 4 });
 		const action = button(label === 'Exact Bricks-generated CSS' ? 'Copy CSS' : 'Copy served CSS', () => copy(area.value));
 		action.disabled = !value;
-		return el('div', { className: 'bvf-code' }, field(label, area), action);
+		return el('div', { className: 'ufmfb-code' }, field(label, area), action);
 	}
 
 	function saveFamily(family) {
@@ -689,13 +717,13 @@ function start(root) {
 			outlet.replaceChildren(section('Google Fonts', text('p', 'Google Fonts is disabled in Bricks settings. Locally hosted families are still in your library.')));
 			return;
 		}
-		const catalog = el('div', { className: 'bvf-cards' });
+		const catalog = el('div', { className: 'ufmfb-cards' });
 		const query = fieldInput('', draw, { type: 'search', placeholder: 'Search Google Fonts' });
 		const order = select([['popular', 'Popular'], ['new', 'Newest'], ['name', 'A–Z']], 'popular', draw);
 		const category = select([['', 'All categories']], '', draw);
 		const language = select([['', 'All languages']], '', draw);
 		const variable = el('input', { type: 'checkbox', onchange: draw });
-		const variableOnly = el('label', { className: 'bvf-check' }, variable, 'Variable only');
+		const variableOnly = el('label', { className: 'ufmfb-check' }, variable, 'Variable only');
 		let limit = 30;
 		function draw() {
 			const needle = query.value.toLowerCase();
@@ -710,8 +738,8 @@ function start(root) {
 				if (order.value === 'new') return b.date.localeCompare(a.date) || a.name.localeCompare(b.name);
 				return a.name.localeCompare(b.name);
 			});
-			catalog.replaceChildren(...fonts.slice(0, limit).map((font) => el('article', { className: 'bvf-card' },
-				text('h3', font.name), text('p', `${font.category} · ${font.weight.length ? font.weight.join('–') : `${font.cuts.length} styles`}`, 'bvf-muted'),
+			catalog.replaceChildren(...fonts.slice(0, limit).map((font) => el('article', { className: 'ufmfb-card' },
+				text('h3', font.name), text('p', `${font.category} · ${font.weight.length ? font.weight.join('–') : `${font.cuts.length} styles`}`, 'ufmfb-muted'),
 				button(`Preview ${font.name}`, () => showGoogleFamily(font)),
 			)));
 			if (fonts.length > limit) catalog.append(button('Show more fonts', () => { limit += 30; draw(); }));
@@ -748,7 +776,7 @@ function start(root) {
 		let variable = !!font.weight.length;
 		let weight = font.weight.length ? Math.min(Math.max(400, font.weight[0]), font.weight[1]) : Number.parseInt([...cuts][0], 10) || 400;
 		let italic = false;
-		const sample = text('p', prefs.sample || sampleDefault, 'bvf-specimen');
+		const sample = text('p', prefs.sample || sampleDefault, 'ufmfb-specimen');
 		function drawSample() {
 			sample.textContent = prefs.sample || sampleDefault;
 			sample.style.fontFamily = JSON.stringify(font.name) + ', sans-serif';
@@ -763,7 +791,7 @@ function start(root) {
 			if (!googleStyle.isConnected) document.head.append(googleStyle);
 			drawSample();
 		};
-		const pickGroup = (labels, selected, formatter) => el('div', { className: 'bvf-choices' },
+		const pickGroup = (labels, selected, formatter) => el('div', { className: 'ufmfb-choices' },
 			...labels.map((label) => checkbox(formatter(label), selected.has(label), (value) => value ? selected.add(label) : selected.delete(label))),
 		);
 		const save = button(existing ? 'Replace local Google styles' : 'Download to Bricks', () => work('Downloading selected styles to WordPress…', async () => {
@@ -776,7 +804,7 @@ function start(root) {
 			await reload(true);
 			openFamily(published().find((item) => item.id === result.id));
 			announce('Saved as local font files. The family is available in the Bricks Typography picker.');
-		}), 'bvf-primary');
+		}), 'ufmfb-primary');
 
 		outlet.replaceChildren(
 			row(button('Back to Google Fonts', () => { googleStyle.remove(); showGoogle(); }), text('h2', font.name)),
@@ -833,7 +861,7 @@ function start(root) {
 		}
 		const bundle = new Blob([JSON.stringify({ bricksVariableFonts: 1, families: output, files })], { type: 'application/json' });
 		const url = URL.createObjectURL(bundle);
-		const link = el('a', { href: url, download: 'enhanced-font-manager-for-bricks.json' });
+		const link = el('a', { href: url, download: 'uplink-font-manager-for-bricks.json' });
 		link.click();
 		setTimeout(() => URL.revokeObjectURL(url), 1000);
 	}
@@ -841,7 +869,7 @@ function start(root) {
 	function readBundle(packageData) {
 		if (!Array.isArray(packageData?.families) || !packageData.files
 			|| (packageData.bricksVariableFonts !== 1 && packageData.etchToolkitFonts !== 1)) {
-			throw new Error('Choose a Enhanced Font Manager for Bricks or Etch Toolkit font export.');
+			throw new Error('Choose an Uplink Font Manager for Bricks, Enhanced Font Manager for Bricks, or Etch Toolkit font export.');
 		}
 		const isEtch = packageData.etchToolkitFonts === 1;
 		const files = new Map();
@@ -902,7 +930,7 @@ function start(root) {
 
 	function showTransfer() {
 		const picked = new Set(published().map((family) => family.id));
-		const choices = el('div', { className: 'bvf-choices' },
+		const choices = el('div', { className: 'ufmfb-choices' },
 			...published().map((family) => checkbox(family.name, true, (value) => value ? picked.add(family.id) : picked.delete(family.id))),
 		);
 		const output = section('Export families', choices, button('Download selected families', () => work('Preparing export…', async () => {
@@ -926,7 +954,7 @@ function start(root) {
 			const replacing = el('input', { type: 'checkbox' });
 			review.append(
 				el('ul', {}, ...families.map((family) => text('li', family.name + (conflicts().has(family.name.toLowerCase()) ? ' · already exists' : '')))),
-				el('label', { className: 'bvf-check' }, replacing, 'Replace matching families'),
+				el('label', { className: 'ufmfb-check' }, replacing, 'Replace matching families'),
 				button('Import reviewed families', () => work('Importing font families…', async () => {
 					requireQuietBuilder();
 					await reload();
@@ -947,7 +975,7 @@ function start(root) {
 					}
 					render();
 					announce(imported.length ? `Imported ${imported.length} font families.` : 'All matching families were skipped.');
-				}), 'bvf-primary'),
+				}), 'ufmfb-primary'),
 			);
 			announce('Review the families before importing.');
 		});
@@ -963,7 +991,7 @@ function start(root) {
 					render();
 					announce('Privacy settings saved.');
 				})),
-			text('p', 'Blocks Google Fonts links and connection hints added by WordPress and Bricks. Local fonts and previews in the builder still work.', 'bvf-muted'),
+			text('p', 'Blocks Google Fonts links and connection hints added by WordPress and Bricks. Local fonts and previews in the builder still work.', 'ufmfb-muted'),
 		) : null;
 		outlet.replaceChildren(section('Stylesheet output',
 			cssField('Exact Bricks-generated CSS', library.css),
@@ -989,14 +1017,14 @@ function start(root) {
 		const managerName = document.getElementById(root.getAttribute('aria-labelledby')).textContent;
 		const svgNamespace = 'http://www.w3.org/2000/svg';
 		const glyph = document.createElementNS(svgNamespace, 'svg');
-		glyph.setAttribute('class', 'bvf-toolbar-glyph');
+		glyph.setAttribute('class', 'ufmfb-toolbar-glyph');
 		glyph.setAttribute('viewBox', '0 0 640 640');
 		glyph.setAttribute('aria-hidden', 'true');
 		const artwork = document.createElementNS(svgNamespace, 'use');
 		artwork.setAttribute('href', new URL('./circle-font-case.svg#glyph', import.meta.url).href);
 		glyph.append(artwork);
 		const launch = el('button', {
-			id: 'bvf-launcher',
+			id: 'ufmfb-launcher',
 			type: 'button',
 			className: 'toolbar-control',
 			onclick: () => {
@@ -1010,8 +1038,8 @@ function start(root) {
 		launch.setAttribute('aria-controls', root.id);
 		launch.setAttribute('aria-expanded', 'false');
 
-		const item = el('li', { className: 'bvf-launcher-slot' }, launch);
-		item.dataset.balloon = 'Enhanced Font Mgr';
+		const item = el('li', { className: 'ufmfb-launcher-slot' }, launch);
+		item.dataset.balloon = 'Uplink Font Mgr';
 		function mount() {
 			const toolbar = document.querySelector('.bricks-toolbar');
 			const group = toolbar?.querySelector('.group-wrapper.start:not(.is-hidden)')

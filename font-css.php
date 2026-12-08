@@ -1,16 +1,21 @@
 <?php
 
-namespace BricksVariableFonts;
+namespace UplinkFontManagerForBricks;
 
 use Bricks\Custom_Fonts;
 
 defined( 'ABSPATH' ) || exit;
 
+function acss_available(): bool {
+	return is_callable( [ '\Automatic_CSS\API', 'get_setting' ] )
+		&& is_callable( [ '\Automatic_CSS\API', 'update_settings' ] );
+}
+
 function clean_settings( array $value ): array {
 	$var = is_string( $value['variable'] ?? null ) ? trim( $value['variable'] ) : '';
 	$stack = [];
 	if ( is_string( $value['fallback'] ?? null ) ) {
-		foreach ( array_slice( explode( ',', $value['fallback'] ), 0, 8 ) as $part ) {
+		foreach ( array_slice( explode( ',', $value['fallback'] ), 0, 24 ) as $part ) {
 			$part = trim( $part, " \t\n\r\0\x0B\"'" );
 			if ( preg_match( '/^[\p{L}\p{N} _-]{1,80}$/uD', $part ) ) {
 				$stack[] = str_contains( $part, ' ' ) ? css_string( $part ) : $part;
@@ -112,7 +117,7 @@ function output_css( array $rows ): string {
 	foreach ( $rows as [ $post, $font, $settings ] ) {
 		$css .= family_extra_css( $post, $settings );
 	}
-	if ( class_exists( '\Automatic_CSS\API' ) ) {
+	if ( acss_available() ) {
 		return $css;
 	}
 	foreach ( role_stacks( $rows ) as $role => $stack ) {
@@ -148,9 +153,9 @@ add_action( 'wp_enqueue_scripts', static function () {
 	}
 	$css = output_css( active_families() );
 	if ( $css ) {
-		wp_register_style( 'bvf-tokens', false, [], VERSION );
-		wp_enqueue_style( 'bvf-tokens' );
-		wp_add_inline_style( 'bvf-tokens', $css );
+		wp_register_style( 'ufmfb-tokens', false, [], VERSION );
+		wp_enqueue_style( 'ufmfb-tokens' );
+		wp_add_inline_style( 'ufmfb-tokens', $css );
 	}
 }, 40 );
 
@@ -187,11 +192,11 @@ add_action( 'wp_head', static function () {
 }, 2 );
 
 function sync_acss(): void {
-	if ( ! class_exists( '\Automatic_CSS\API' ) ) {
+	if ( ! acss_available() ) {
 		return;
 	}
 	try {
-		$prior = (array) get_option( 'bvf_acss_roles', [] );
+		$prior = (array) get_option( 'ufmfb_acss_roles', [] );
 		$changes = [];
 		foreach ( role_stacks( active_families() ) as $role => $value ) {
 			$key = "$role-font-family";
@@ -206,7 +211,7 @@ function sync_acss(): void {
 		}
 		if ( $changes ) {
 			\Automatic_CSS\API::update_settings( $changes );
-			update_option( 'bvf_acss_roles', $prior, false );
+			update_option( 'ufmfb_acss_roles', $prior, false );
 		}
 	} catch ( \Throwable $exception ) {
 		// A failed ACSS rebuild must not undo an already committed Bricks family.
@@ -215,7 +220,7 @@ function sync_acss(): void {
 
 function blocking_google(): bool {
 	return ! is_admin() && ( ! function_exists( 'bricks_is_builder' ) || ! bricks_is_builder() )
-		&& (bool) get_option( 'bvf_block_google', false );
+		&& (bool) get_option( 'ufmfb_block_google', false );
 }
 
 function google_fonts_host( $url ): bool {

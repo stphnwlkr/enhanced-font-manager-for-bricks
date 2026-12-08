@@ -1,6 +1,6 @@
 <?php
 
-namespace BricksVariableFonts;
+namespace UplinkFontManagerForBricks;
 
 use Bricks\Abilities\Fonts;
 use Bricks\Custom_Font_Store;
@@ -8,7 +8,7 @@ use Bricks\Custom_Fonts;
 
 defined( 'ABSPATH' ) || exit;
 
-const CONVERSION_META = '_bvf_woff2_conversion';
+const CONVERSION_META = '_ufmfb_woff2_conversion';
 const CONVERTIBLE = [ 'woff', 'ttf', 'otf' ];
 
 function convert_saved_file( array $input, array $files ) {

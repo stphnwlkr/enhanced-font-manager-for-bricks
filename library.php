@@ -1,6 +1,6 @@
 <?php
 
-namespace BricksVariableFonts;
+namespace UplinkFontManagerForBricks;
 
 use Bricks\Abilities\Fonts;
 use Bricks\Custom_Font_Store;
@@ -9,7 +9,7 @@ use Bricks\Custom_Fonts;
 defined( 'ABSPATH' ) || exit;
 
 function failure( string $message ): \WP_Error {
-	return new \WP_Error( 'bvf_error', $message );
+	return new \WP_Error( 'ufmfb_error', $message );
 }
 
 function data(): array {
@@ -85,8 +85,8 @@ function data(): array {
 	return [
 		'families' => $families,
 		'files' => (object) array_filter( $files ),
-		'acss' => class_exists( '\Automatic_CSS\API' ),
-		'blockGoogle' => (bool) get_option( 'bvf_block_google', false ),
+		'acss' => acss_available(),
+		'blockGoogle' => (bool) get_option( 'ufmfb_block_google', false ),
 		'manageSettings' => current_user_can( 'manage_options' ),
 		'googleDisabled' => google_fonts_disabled(),
 		'css' => implode( "\n", array_column( $families, 'css' ) ),
@@ -120,14 +120,20 @@ function revision( \WP_Post $post ): string {
 }
 
 function dispatch(): void {
-	if ( ! readable() || ! check_ajax_referer( 'bvf_library', 'nonce', false ) ) {
-		wp_send_json_error( 'Access to the font manager has expired.', 403 );
+	check_ajax_referer( 'ufmfb_library', 'nonce' );
+	if ( ! readable() ) {
+		wp_send_json_error( 'You do not have access to the font manager.', 403 );
 	}
-	// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Decode JSON first. Each operation validates the fields it consumes.
-	$payload = isset( $_POST['payload'] ) && is_string( $_POST['payload'] ) ? wp_unslash( $_POST['payload'] ) : '';
-	$input = (array) json_decode( $payload, true );
-	// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Uploads are verified and the filename sanitized in upload_file().
-	$uploads = $_FILES;
+	// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- JSON must remain intact until clean_request() validates its schema and sanitizes decoded fields.
+	$input = clean_request( isset( $_POST['payload'] ) && is_string( $_POST['payload'] ) ? wp_unslash( $_POST['payload'] ) : '' );
+	if ( is_wp_error( $input ) ) {
+		send( $input );
+	}
+	// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- clean_uploads() validates every upload and sanitizes filenames before use.
+	$uploads = clean_uploads( $_FILES );
+	if ( is_wp_error( $uploads ) ) {
+		send( $uploads );
+	}
 	$op = $input['op'] ?? '';
 	if ( $op === 'read' ) {
 		$library = data();
@@ -140,7 +146,7 @@ function dispatch(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_send_json_error( 'Site settings require administrator access.', 403 );
 		}
-		update_option( 'bvf_block_google', ! empty( $input['blockGoogle'] ), false );
+		update_option( 'ufmfb_block_google', ! empty( $input['blockGoogle'] ), false );
 		wp_send_json_success( true );
 	}
 	if ( $op === 'upload-files' ) {
@@ -164,7 +170,7 @@ function dispatch(): void {
 	}
 	wp_send_json_error( 'Unknown font action.', 400 );
 }
-add_action( 'wp_ajax_bvf_library', __NAMESPACE__ . '\\dispatch' );
+add_action( 'wp_ajax_ufmfb_library', __NAMESPACE__ . '\\dispatch' );
 
 // Match the same editor records and ownership baseline Bricks sends on its initial load.
 function native_font_catalog(): ?array {
@@ -221,6 +227,10 @@ function upload_loose_files( array $files ) {
 }
 
 function save_form( array $input, array $files ) {
+	$permission = family_save_permission( $input );
+	if ( is_wp_error( $permission ) ) {
+		return $permission;
+	}
 	$rows = $input['faces'] ?? [];
 	if ( ! is_array( $rows ) || ! array_is_list( $rows ) || count( $rows ) > 160 ) {
 		return failure( 'Invalid font faces.' );
@@ -286,12 +296,17 @@ function add_face( array &$map, array $row, array $sources, int $id = 0 ) {
 	$key = $canon . ( $style === 'normal' ? '' : $style );
 	$subset = [];
 	foreach ( $sources as $format => $source ) {
-		if ( ! in_array( $format, FORMATS, true ) || ( ! is_int( $source ) && ! is_string( $source ) ) || ( ! is_numeric( $source ) && ! str_starts_with( $source, 'bricks/fonts/google/' . $id . '/' ) ) ) {
+		if ( ! in_array( $format, FORMATS, true ) || ( ! is_int( $source ) && ! is_string( $source ) ) || ( ! is_numeric( $source ) && ! preg_match( '~^bricks/fonts/google/' . $id . '/[a-zA-Z0-9_-]+\.(woff2|woff|ttf)$~D', $source ) ) ) {
 			return failure( 'Invalid font file reference.' );
 		}
 		if ( is_numeric( $source ) && ! in_array( get_post_status( (int) $source ), [ 'private', 'inherit', 'publish' ], true ) ) {
 			return failure( 'This file is no longer available.' );
 		}
+		$valid = validate_font_source( $source, $format );
+		if ( is_wp_error( $valid ) ) {
+			return $valid;
+		}
+		$source = is_numeric( $source ) ? (int) $source : $source;
 		$subset[ $format ] = $source;
 	}
 	if ( $min !== $max ) {
@@ -307,17 +322,45 @@ function add_face( array &$map, array $row, array $sources, int $id = 0 ) {
 	return true;
 }
 
+function validate_font_source( $source, string $format ) {
+	if ( is_numeric( $source ) && get_post_type( (int) $source ) !== 'attachment' ) {
+		return failure( 'Choose a font file from the file library.' );
+	}
+	$info = file_info( $source );
+	$path = is_numeric( $source ) ? get_attached_file( (int) $source ) : Custom_Fonts::get_font_file_path( $source );
+	if ( ! $info || $info['format'] !== $format || ! $path || ! is_readable( $path ) || ! $info['bytes'] ) {
+		return failure( 'A font file is missing or does not match its declared format. Refresh the file library.' );
+	}
+	$signature = file_get_contents( $path, false, null, 0, 36 );
+	if ( ! is_string( $signature ) ) {
+		return failure( 'Could not read the font file.' );
+	}
+	$magic = substr( $signature, 0, 4 );
+	$matches = match ( $format ) {
+		'woff2' => $magic === 'wOF2',
+		'woff' => $magic === 'wOFF',
+		'otf' => $magic === 'OTTO',
+		'ttf' => in_array( $magic, [ "\x00\x01\x00\x00", 'true', 'ttcf' ], true ),
+		'eot' => strlen( $signature ) >= 36 && substr( $signature, 34, 2 ) === 'LP',
+		default => false,
+	};
+	return $matches ? true : failure( 'A font file does not contain valid data for its declared format.' );
+}
+
 function persist_family( array $input, array $map ) {
+	$permission = family_save_permission( $input );
+	if ( is_wp_error( $permission ) ) {
+		return $permission;
+	}
 	$id = absint( $input['id'] ?? 0 );
 	$name = is_string( $input['name'] ?? null ) ? trim( sanitize_text_field( $input['name'] ) ) : '';
 	$settings = clean_settings( (array) ( $input['settings'] ?? [] ) );
 	if ( ! $name || strlen( $name ) > 600 ) {
 		return failure( 'Enter a font family name.' );
 	}
-	$map = Fonts::validate_font_faces( $map, $id );
-	if ( is_wp_error( $map ) ) {
-		return $map;
-	}
+	// All save paths build this map through add_face(), which validates each face and file.
+	// Bricks' ability validator is private in some versions and is not an extension API.
+	$map = array_map( static fn( $subsets ) => count( $subsets ) === 1 ? $subsets[0] : $subsets, $map );
 	$callback = static function () use ( &$id, $name, $map, $settings, $input ) {
 		$post = $id ? get_post( $id ) : null;
 		if ( $id && ( ! current_user_can( 'edit_post', $id ) || ! $post || $post->post_type !== BRICKS_DB_CUSTOM_FONTS || $post->post_status !== 'publish'
@@ -332,6 +375,25 @@ function persist_family( array $input, array $map ) {
 		] );
 		if ( $duplicate ) {
 			return failure( 'A family already uses that name. Check the library and trash.' );
+		}
+		$role_changes = [];
+		if ( $settings['roles'] && $settings['enabled'] ) {
+			foreach ( get_posts( [
+				'post_type' => BRICKS_DB_CUSTOM_FONTS, 'post_status' => 'publish', 'posts_per_page' => -1, 'fields' => 'ids',
+			] ) as $other_id ) {
+				if ( (int) $other_id === $id ) {
+					continue;
+				}
+				$other = settings_for( $other_id );
+				$keep = array_values( array_diff( $other['roles'], $settings['roles'] ) );
+				if ( $keep !== $other['roles'] ) {
+					if ( ! current_user_can( 'edit_post', $other_id ) ) {
+						return failure( 'You need permission to edit every family affected by this typography role.' );
+					}
+					$other['roles'] = $keep;
+					$role_changes[ $other_id ] = $other;
+				}
+			}
 		}
 		$result = wp_insert_post( wp_slash( [
 			'ID' => $id,
@@ -348,21 +410,10 @@ function persist_family( array $input, array $map ) {
 		if ( get_post_meta( $id, BRICKS_DB_CUSTOM_FONT_FACES, true ) !== $map || get_post_meta( $id, META, true ) !== $settings ) {
 			return failure( 'Could not verify the saved family.' );
 		}
-		if ( $settings['roles'] && $settings['enabled'] ) {
-			foreach ( get_posts( [
-				'post_type' => BRICKS_DB_CUSTOM_FONTS, 'posts_per_page' => -1,
-				// phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in, WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Only other custom font families with enhanced settings can own a role.
-				'post__not_in' => [ $id ], 'meta_key' => META, 'fields' => 'ids',
-			] ) as $other_id ) {
-				$other = settings_for( $other_id );
-				$keep = array_values( array_diff( $other['roles'], $settings['roles'] ) );
-				if ( $keep !== $other['roles'] ) {
-					$other['roles'] = $keep;
-					update_post_meta( $other_id, META, wp_slash( $other ) );
-					if ( class_exists( Custom_Font_Store::class ) && Custom_Font_Store::is_active() ) {
-						Custom_Font_Store::touch( $other_id );
-					}
-				}
+		foreach ( $role_changes as $other_id => $other ) {
+			update_post_meta( $other_id, META, wp_slash( $other ) );
+			if ( class_exists( Custom_Font_Store::class ) && Custom_Font_Store::is_active() ) {
+				Custom_Font_Store::touch( $other_id );
 			}
 		}
 		Custom_Fonts::refresh_font_face_rules();
@@ -419,6 +470,10 @@ function change_status( string $op, array $input ) {
 	if ( ! $id || ! $post || $post->post_type !== BRICKS_DB_CUSTOM_FONTS || ! current_user_can( 'delete_post', $id ) ) {
 		return failure( 'You cannot change that font family.' );
 	}
+	$type = get_post_type_object( BRICKS_DB_CUSTOM_FONTS );
+	if ( $op === 'restore' && ( ! current_user_can( 'edit_post', $id ) || ! $type || ! current_user_can( $type->cap->publish_posts ) ) ) {
+		return failure( 'You do not have permission to restore and publish this family.' );
+	}
 	$result = font_transaction( static function () use ( $op, $id, $post, $input ) {
 		if ( ! hash_equals( revision( get_post( $id ) ), (string) ( $input['revision'] ?? '' ) ) ) {
 			return failure( 'The family changed. Reload the library.' );
@@ -444,4 +499,23 @@ function change_status( string $op, array $input ) {
 		sync_acss();
 	}
 	return $result;
+}
+
+/** Check native font capabilities before creating records or uploading files. */
+function family_save_permission( array $input ) {
+	$id = absint( $input['id'] ?? 0 );
+	$type = get_post_type_object( BRICKS_DB_CUSTOM_FONTS );
+	if ( ! $type ) {
+		return failure( 'The Bricks font library is unavailable.' );
+	}
+	if ( $id ) {
+		$post = get_post( $id );
+		if ( ! $post || $post->post_type !== BRICKS_DB_CUSTOM_FONTS || $post->post_status !== 'publish'
+			|| ! current_user_can( 'edit_post', $id ) ) {
+			return failure( 'You do not have permission to edit this font family.' );
+		}
+	} elseif ( ! current_user_can( $type->cap->create_posts ) || ! current_user_can( $type->cap->publish_posts ) ) {
+		return failure( 'You do not have permission to create and publish font families.' );
+	}
+	return true;
 }

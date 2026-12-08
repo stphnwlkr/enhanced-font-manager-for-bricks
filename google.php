@@ -1,6 +1,6 @@
 <?php
 
-namespace BricksVariableFonts;
+namespace UplinkFontManagerForBricks;
 
 use Bricks\Abilities\Fonts;
 
@@ -11,7 +11,7 @@ function google_fonts_disabled(): bool {
 }
 
 function google_catalog() {
-	$cache = get_transient( 'bvf_google_catalog_v1' );
+	$cache = get_transient( 'ufmfb_google_catalog_v1' );
 	if ( is_array( $cache ) && $cache ) {
 		return $cache;
 	}
@@ -41,7 +41,7 @@ function google_catalog() {
 	if ( ! $fonts ) {
 		return failure( 'Google Fonts returned an empty catalogue.' );
 	}
-	set_transient( 'bvf_google_catalog_v1', $fonts, WEEK_IN_SECONDS );
+	set_transient( 'ufmfb_google_catalog_v1', $fonts, WEEK_IN_SECONDS );
 	return $fonts;
 }
 
@@ -63,6 +63,10 @@ function google_spec( array $font, array $cuts, bool $variable ): string {
 }
 
 function google_save( array $input ) {
+	$permission = family_save_permission( $input );
+	if ( is_wp_error( $permission ) ) {
+		return $permission;
+	}
 	if ( google_fonts_disabled() ) {
 		return failure( 'Google Fonts is disabled in Bricks settings.' );
 	}
