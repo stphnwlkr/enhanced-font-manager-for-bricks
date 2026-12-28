@@ -1,4 +1,4 @@
-import { prepareFont, startCodec } from './font-files.js?ver=1.0.1';
+import { prepareFont, startCodec } from './font-files.js?ver=1.1.0';
 
 const manager = document.getElementById('ufmfb-manager');
 if (manager) start(manager);

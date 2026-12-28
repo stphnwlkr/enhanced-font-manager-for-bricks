@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Uplink Font Manager for Bricks
  * Description: A font library, specimen preview and CSS inspector inside Bricks Builder.
- * Version: 1.0.1
+ * Version: 1.1.0
  * Plugin URI: https://github.com/stphnwlkr/enhanced-font-manager-for-bricks
  * Requires at least: 7.0
  * Requires PHP: 8.3
@@ -22,7 +22,7 @@ defined( 'ABSPATH' ) || exit;
 
 const NAME = 'Uplink Font Manager for Bricks';
 const SLUG = 'uplink-font-manager-for-bricks';
-const VERSION = '1.0.1';
+const VERSION = '1.1.0';
 const FORMATS = [ 'woff2', 'woff', 'ttf', 'otf', 'eot' ];
 const META = '_ufmfb_family_settings';
 const ROLES = [ 'heading' => 'h1,h2,h3,h4,h5,h6', 'text' => 'body' ];
@@ -36,6 +36,7 @@ require __DIR__ . '/library.php';
 require __DIR__ . '/request.php';
 require __DIR__ . '/migration.php';
 require __DIR__ . '/font-css.php';
+require __DIR__ . '/block-editor.php';
 require __DIR__ . '/google.php';
 require __DIR__ . '/conversion.php';
 require __DIR__ . '/file-deletion.php';

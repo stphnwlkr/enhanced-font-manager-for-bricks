@@ -4,6 +4,8 @@ A standalone font manager in the Bricks toolbar, prepared for WordPress.org dist
 
 See [readme.txt](readme.txt) for features, installation instructions, external service disclosures, and converter credits.
 
+Enabled families are also available in Gutenberg's native Typography > Font picker. Font faces and CSS variables load inside its editor canvas, and saved selections use stable family IDs.
+
 ## Development and submission
 
 Start every build on a new `build/<version>` branch from `main`. Match the plugin header, VERSION constant, JavaScript import version, and readme stable tag.
